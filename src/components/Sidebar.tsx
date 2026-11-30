@@ -29,13 +29,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <div className="flex h-full w-72 flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex items-center justify-between gap-3 border-b border-sidebar-border px-6 py-6">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="h-6 w-1.5 rounded-full bg-sidebar-primary" />
-            <span className="text-xl font-bold tracking-[0.18em] text-sidebar-accent-foreground">
-              ASTROTUR
-            </span>
-          </div>
-          <p className="mt-1.5 pl-3.5 text-xs uppercase tracking-[0.22em] text-sidebar-foreground/60">
+          <img
+            src="/logo-grupo-astrotur.png"
+            alt="Grupo Astrotur"
+            className="h-16 w-[220px] object-contain object-left"
+          />
+          <p className="mt-1 text-xs uppercase tracking-[0.22em] text-sidebar-foreground/60">
             Portal Corporativo
           </p>
         </div>
