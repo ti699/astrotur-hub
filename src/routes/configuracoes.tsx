@@ -20,6 +20,7 @@ import { PortalLayout } from "@/components/PortalLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,6 +50,8 @@ function SettingsPage() {
   const [userDialog, setUserDialog] = useState<"create" | "edit" | null>(null);
   const [editing, setEditing] = useState<ManagedUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ManagedUser | null>(null);
+  const [baixarPatrimonios, setBaixarPatrimonios] = useState(true);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem("astrotur_theme");
@@ -140,13 +143,23 @@ function SettingsPage() {
 
   async function deleteUser() {
     if (!deleteTarget) return;
+    setDeletingUser(true);
     try {
-      await api(`/api/admin/users/${deleteTarget.id}`, { method: "DELETE" });
+      const { failedServices } = await api<{ failedServices: string[] }>(
+        `/api/admin/users/${deleteTarget.id}`,
+        { method: "DELETE", body: JSON.stringify({ baixarPatrimonios }) },
+      );
+      setUsers((current) => current.filter((managed) => managed.id !== deleteTarget.id));
       setDeleteTarget(null);
-      await refreshUsers();
-      toast.success("Usuário inativado.");
+      if (failedServices.length) {
+        toast.warning(`Usuário excluído no Hub, mas houve falha ao sincronizar com: ${failedServices.join(", ")}.`);
+      } else {
+        toast.success("Usuário excluído e sincronizado.");
+      }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível inativar o usuário.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível excluir o usuário.");
+    } finally {
+      setDeletingUser(false);
     }
   }
 
@@ -209,7 +222,7 @@ function SettingsPage() {
             {user.role === "gestor" && <TabsContent value="usuarios" className="mt-0">
               <Card><CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><CardTitle className="flex items-center gap-2"><Shield className="h-5 w-5 text-primary" />Usuários e acessos</CardTitle><p className="mt-1 text-sm text-muted-foreground">Controle quem pode acessar o portal.</p></div><Button onClick={() => { setEditing(null); setUserDialog("create"); }}><Plus className="mr-2 h-4 w-4" />Criar usuário</Button></CardHeader><CardContent>
                 <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-muted-foreground"><th className="px-3 py-3">Usuário</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Papel</th><th className="px-3 py-3 text-right">Ações</th></tr></thead><tbody>
-                  {users.map((managed) => <tr key={managed.id} className="border-b last:border-0"><td className="px-3 py-4"><p className="font-medium">{managed.name}</p><p className="text-muted-foreground">{managed.email}</p></td><td className="px-3 py-4"><Badge variant={managed.active ? "default" : "secondary"}>{managed.active ? "Ativo" : "Inativo"}</Badge></td><td className="px-3 py-4"><Select value={managed.role} onValueChange={(value) => updateRole(managed.id, value as Role)}><SelectTrigger className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="gestor">Gestor</SelectItem><SelectItem value="usuario">Usuário</SelectItem></SelectContent></Select></td><td className="px-3 py-4 text-right"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" aria-label="Editar usuário" onClick={() => { setEditing(managed); setUserDialog("edit"); }}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label="Inativar usuário" onClick={() => setDeleteTarget(managed)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div></td></tr>)}
+                  {users.map((managed) => <tr key={managed.id} className="border-b last:border-0"><td className="px-3 py-4"><p className="font-medium">{managed.name}</p><p className="text-muted-foreground">{managed.email}</p></td><td className="px-3 py-4"><Badge variant={managed.active ? "default" : "secondary"}>{managed.active ? "Ativo" : "Inativo"}</Badge></td><td className="px-3 py-4"><Select value={managed.role} onValueChange={(value) => updateRole(managed.id, value as Role)}><SelectTrigger className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="gestor">Gestor</SelectItem><SelectItem value="usuario">Usuário</SelectItem></SelectContent></Select></td><td className="px-3 py-4 text-right"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" aria-label="Editar usuário" onClick={() => { setEditing(managed); setUserDialog("edit"); }}><Pencil className="h-4 w-4" /></Button><Button variant="destructive" size="sm" disabled={managed.id === user.id} title={managed.id === user.id ? "Você não pode excluir a si mesmo." : undefined} onClick={() => { setBaixarPatrimonios(true); setDeleteTarget(managed); }}><Trash2 className="mr-2 h-4 w-4" />Excluir</Button></div></td></tr>)}
                 </tbody></table></div>
               </CardContent></Card>
             </TabsContent>}
@@ -217,7 +230,7 @@ function SettingsPage() {
         </Tabs>
       </div>
       <UserDialog mode={userDialog} user={editing} onClose={() => setUserDialog(null)} onSaved={async () => { setUserDialog(null); await refreshUsers(); }} />
-      <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}><DialogContent><DialogHeader><DialogTitle>Inativar usuário?</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">O acesso de {deleteTarget?.name} será bloqueado, mas o cadastro será preservado.</p><DialogFooter><Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancelar</Button><Button variant="destructive" onClick={deleteUser}>Inativar</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && !deletingUser && setDeleteTarget(null)}><DialogContent><DialogHeader><DialogTitle>Excluir usuário?</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">O usuário {deleteTarget?.name} será excluído do Hub e dos serviços sincronizados.</p><div className="flex items-center gap-2"><Checkbox id="baixar-patrimonios" checked={baixarPatrimonios} onCheckedChange={(checked) => setBaixarPatrimonios(checked === true)} /><Label htmlFor="baixar-patrimonios">Dar baixa nos patrimônios deste usuário</Label></div><DialogFooter><Button variant="outline" disabled={deletingUser} onClick={() => setDeleteTarget(null)}>Cancelar</Button><Button variant="destructive" disabled={deletingUser} onClick={deleteUser}>{deletingUser ? "Excluindo..." : "Excluir"}</Button></DialogFooter></DialogContent></Dialog>
     </PortalLayout>
   );
 }

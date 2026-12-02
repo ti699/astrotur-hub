@@ -15,7 +15,7 @@ API Fastify + TypeScript + PostgreSQL.
 | GET | `/api/metrics` | autenticado | Métricas Patrimônio Astrotur/HelpDesk (gestor = visão geral, usuário = próprios dados) |
 | GET/POST | `/api/admin/users` | gestor | Listar / criar usuários (`setor` obrigatório no cadastro) |
 | PUT | `/api/admin/users/:id` | gestor | Alterar nome, e-mail, setor e status (`setor` obrigatório) |
-| PATCH/DELETE | `/api/admin/users/:id/role` / `/api/admin/users/:id` | gestor | Alterar papel / inativar usuário |
+| PATCH/DELETE | `/api/admin/users/:id/role` / `/api/admin/users/:id` | gestor | Alterar papel / excluir usuário |
 | POST | `/api/auth/password-reset/request` | público | Solicitar link de redefinição por e-mail |
 | POST | `/api/auth/password-reset/confirm` | público | Definir nova senha com token válido |
 
@@ -57,6 +57,13 @@ cadastros e alterações de usuários enviam de forma assíncrona
 `POST <PATRIMONIO_API_URL>/api/users/sync-from-hub` com `nome`, `email`, `role`
 e `setor`, autenticado pelo header `x-sso-secret`. Falhas são registradas no log
 e não impedem as operações no Hub.
+
+Ao excluir um usuário em `/api/admin/users/:id`, o Hub remove seu cadastro e tenta
+excluí-lo também do Helpdesk (`POST` na função `sso-delete-user`) e do Patrimônio
+(`POST <PATRIMONIO_API_URL>/api/sso/delete-user`). As chamadas usam os respectivos
+segredos SSO e enviam `{ email }`; no Patrimônio também enviam
+`baixarPatrimonios` (booleano, padrão `true`). A resposta inclui `failedServices`
+com os serviços cuja exclusão não foi confirmada. A autoexclusão é bloqueada.
 
 Métricas: se `PATRIMONIO_API_URL` / `HELPDESK_API_URL` estiverem definidas, a API chama
 `GET <url>?scope=all|mine&user=<email>` esperando `{ "metrics": [{ "label", "value" }] }`.
