@@ -55,10 +55,16 @@ de uso único, expira em 30 minutos e guarda somente o hash do token no banco. A
 necessária é criada automaticamente na inicialização do container.
 
 Quando `PATRIMONIO_API_URL` e `PATRIMONIO_SSO_CLIENT_SECRET` estiverem definidos,
-cadastros e alterações de usuários enviam de forma assíncrona
+cadastros de usuários e alterações de perfil em `/api/me` enviam de forma assíncrona
 `POST <PATRIMONIO_API_URL>/api/users/sync-from-hub` com `nome`, `email`, `role`
 e `setor`, autenticado pelo header `x-sso-secret`. Falhas são registradas no log
 e não impedem as operações no Hub.
+
+As alterações feitas em `PUT /api/admin/users/:id` e `PATCH /api/admin/users/:id/role`
+sincronizam em paralelo o perfil atualizado para Helpdesk e Patrimônio via
+`POST /api/sso/sync-user` (Helpdesk: `/functions/v1/sso-sync-user`), usando o segredo
+SSO de cada serviço no header `x-sso-secret` e o payload `{ email, name, setor, active }`.
+Falhas são registradas no log e não impedem as operações no Hub.
 
 Ao excluir um usuário em `/api/admin/users/:id`, o Hub remove seu cadastro e tenta
 excluí-lo também do Helpdesk (`POST` na função `sso-delete-user`) e do Patrimônio

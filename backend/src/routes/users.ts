@@ -4,7 +4,7 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { pool } from "../db.js";
 import { CORPORATE_EMAIL_MESSAGE, isCorporateEmail } from "../email.js";
-import { syncUserFromHub } from "../user-sync.js";
+import { syncUserFromHub, syncUserSsoProfile } from "../user-sync.js";
 
 const idParam = z.object({ id: z.string().uuid() });
 const corporateEmailSchema = z
@@ -120,7 +120,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
       throw error;
     }
     if (!rows[0]) return reply.code(404).send({ error: "Usuário não encontrado." });
-    syncUserFromHub(rows[0], req.log);
+    syncUserSsoProfile(rows[0], req.log);
     return { user: rows[0] };
   });
 
@@ -142,7 +142,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
       [role, id],
     );
     if (!rows[0]) return reply.code(404).send({ error: "Usuário não encontrado." });
-    syncUserFromHub(rows[0], req.log);
+    syncUserSsoProfile(rows[0], req.log);
     return { user: rows[0] };
   });
 
