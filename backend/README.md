@@ -34,8 +34,10 @@ use esses segredos no frontend nem os envie ao navegador. A rota de ticket retor
 em `GET /sso?ticket=...` e seu backend deve resgatá-lo chamando por HTTPS
 `POST https://<api-do-hub>/api/sso/validate` com o ticket e o segredo do próprio
 sistema. A resposta válida é `{ "valid": true, "user": { "id", "name", "email",
-"role", "setor" } }`. O mesmo ticket não pode ser resgatado novamente, expirado ou
-resgatado pelo outro sistema.
+"role", "setor" } }`; esses dados de perfil são lidos diretamente da tabela `users`
+após o consumo do ticket, não do JWT de sessão do Hub. Assim, nome e setor refletem
+os valores atuais do banco quando o sistema de destino monta seu próprio JWT SSO.
+O mesmo ticket não pode ser resgatado novamente, expirado ou resgatado pelo outro sistema.
 
 O frontend deve usar `VITE_API_URL` apontando para a API HTTPS do Hub e os
 destinos devem estar configurados com URLs HTTPS (`VITE_PATRIMONIO_URL` e

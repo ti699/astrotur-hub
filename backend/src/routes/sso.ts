@@ -87,6 +87,22 @@ export async function ssoRoutes(fastify: FastifyInstance) {
     }
 
     const ticketHash = createHash("sha256").update(parsed.data.ticket).digest("hex");
+    const consumed = await pool.query<{ user_id: string }>(
+      `UPDATE sso_tickets
+       SET is_used = true
+       WHERE ticket_hash = $1
+         AND target_system = $2
+         AND is_used = false
+         AND expires_at > now()
+       RETURNING user_id`,
+      [ticketHash, target],
+    );
+
+    const userId = consumed.rows[0]?.user_id;
+    if (!userId) {
+      return reply.status(401).send({ valid: false, message: "Ticket inválido ou expirado." });
+    }
+
     const result = await pool.query<{
       id: string;
       name: string;
@@ -94,20 +110,10 @@ export async function ssoRoutes(fastify: FastifyInstance) {
       role: string;
       setor: string;
     }>(
-      `WITH consumed AS (
-         UPDATE sso_tickets
-         SET is_used = true
-         WHERE ticket_hash = $1
-           AND target_system = $2
-           AND is_used = false
-           AND expires_at > now()
-         RETURNING user_id
-       )
-       SELECT users.id, users.name, users.email, users.role, users.setor
-       FROM consumed
-       JOIN users ON users.id = consumed.user_id
-       WHERE users.active = true`,
-      [ticketHash, target],
+      `SELECT id, name, email, role, setor
+       FROM users
+       WHERE id = $1 AND active = true`,
+      [userId],
     );
 
     const user = result.rows[0];
