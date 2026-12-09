@@ -15,9 +15,9 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
-  const { login } = useAuth();
+  const { login, firstAccess } = useAuth();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"login" | "forgot">("login");
+  const [mode, setMode] = useState<"login" | "forgot" | "firstAccess">("login");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loginError, setLoginError] = useState("");
@@ -26,6 +26,12 @@ function LoginPage() {
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotError, setForgotError] = useState("");
+  const [firstAccessEmail, setFirstAccessEmail] = useState("");
+  const [firstAccessCode, setFirstAccessCode] = useState("");
+  const [firstAccessCodeSent, setFirstAccessCodeSent] = useState(false);
+  const [firstAccessPassword, setFirstAccessPassword] = useState("");
+  const [firstAccessConfirmation, setFirstAccessConfirmation] = useState("");
+  const [firstAccessError, setFirstAccessError] = useState("");
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -59,6 +65,42 @@ function LoginPage() {
     }
   }
 
+  async function handleFirstAccessCode() {
+    setFirstAccessError("");
+    setLoading(true);
+    try {
+      await api("/primeiro-acesso/codigo", {
+        method: "POST",
+        body: JSON.stringify({ email: firstAccessEmail }),
+      });
+      setFirstAccessCodeSent(true);
+    } catch (error) {
+      setFirstAccessError(
+        error instanceof Error ? error.message : "Não foi possível solicitar o código.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleFirstAccess(e: React.FormEvent) {
+    e.preventDefault();
+    setFirstAccessError("");
+    if (firstAccessPassword !== firstAccessConfirmation) {
+      setFirstAccessError("As senhas não conferem.");
+      return;
+    }
+
+    setLoading(true);
+    const result = await firstAccess(firstAccessEmail, firstAccessCode, firstAccessPassword);
+    setLoading(false);
+    if (result.ok) {
+      navigate({ to: "/" });
+    } else {
+      setFirstAccessError(result.error ?? "Não foi possível concluir o primeiro acesso.");
+    }
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
@@ -69,7 +111,11 @@ function LoginPage() {
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Portal Astrotur</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {mode === "login" ? "Acesse sua conta para continuar" : "Recuperação de senha"}
+            {mode === "login"
+              ? "Acesse sua conta para continuar"
+              : mode === "forgot"
+                ? "Recuperação de senha"
+                : "Defina sua senha de primeiro acesso"}
           </p>
         </div>
 
@@ -120,7 +166,18 @@ function LoginPage() {
                 </div>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFirstAccessEmail(loginForm.email);
+                    setFirstAccessError("");
+                    setMode("firstAccess");
+                  }}
+                  className="text-xs text-primary hover:underline"
+                >
+                  Primeiro acesso
+                </button>
                 <button
                   type="button"
                   onClick={() => setMode("forgot")}
@@ -141,7 +198,7 @@ function LoginPage() {
                 Entrar
               </Button>
             </form>
-          ) : (
+          ) : mode === "forgot" ? (
             <div>
               {forgotSent ? (
                 <div className="space-y-4 text-center">
@@ -208,6 +265,98 @@ function LoginPage() {
                 </form>
               )}
             </div>
+          ) : (
+            <form onSubmit={handleFirstAccess} className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Enviaremos um código ao e-mail cadastrado para confirmar sua identidade antes de
+                definir a senha.
+              </p>
+              <div className="space-y-1.5">
+                <Label htmlFor="first-access-email">E-mail</Label>
+                <Input
+                  id="first-access-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={firstAccessEmail}
+                  onChange={(e) => setFirstAccessEmail(e.target.value)}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={loading || !firstAccessEmail}
+                onClick={handleFirstAccessCode}
+              >
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Enviar código por e-mail
+              </Button>
+              {firstAccessCodeSent && (
+                <>
+                  <p className="text-xs text-muted-foreground" role="status">
+                    Se a conta estiver apta, será enviado um código válido por 10 minutos.
+                  </p>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="first-access-code">Código de verificação</Label>
+                    <Input
+                      id="first-access-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      required
+                      value={firstAccessCode}
+                      onChange={(e) => setFirstAccessCode(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="first-access-password">Nova senha</Label>
+                    <Input
+                      id="first-access-password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={128}
+                      required
+                      value={firstAccessPassword}
+                      onChange={(e) => setFirstAccessPassword(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="first-access-confirmation">Confirme a nova senha</Label>
+                    <Input
+                      id="first-access-confirmation"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={128}
+                      required
+                      value={firstAccessConfirmation}
+                      onChange={(e) => setFirstAccessConfirmation(e.target.value)}
+                    />
+                  </div>
+                  <Button type="submit" className="w-full" disabled={loading}>
+                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Definir senha e entrar
+                  </Button>
+                </>
+              )}
+              {firstAccessError && (
+                <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  {firstAccessError}
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full"
+                onClick={() => setMode("login")}
+              >
+                Voltar ao login
+              </Button>
+            </form>
           )}
         </div>
 

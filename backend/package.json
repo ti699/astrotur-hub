@@ -7,7 +7,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "migrate": "tsx --env-file=.env src/migrate.ts",
-    "migrate:prod": "node dist/migrate.js"
+    "migrate:prod": "node dist/migrate.js",
+    "import:helpdesk": "tsx --env-file=.env src/import-helpdesk-users.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.10",

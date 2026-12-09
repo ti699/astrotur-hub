@@ -1,11 +1,11 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
-import nodemailer from "nodemailer";
 import { z } from "zod";
 import { config } from "../config.js";
 import { pool } from "../db.js";
 import { CORPORATE_EMAIL_MESSAGE, isCorporateEmail } from "../email.js";
+import { createMailer } from "../mailer.js";
 import { syncUserFromHub } from "../user-sync.js";
 
 const resetRequestSchema = z.object({
@@ -19,20 +19,6 @@ const resetPasswordSchema = z.object({
 
 function hashResetToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
-}
-
-function passwordResetMailer() {
-  const { SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD } = config;
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASSWORD || !config.SMTP_FROM || !config.FRONTEND_URL) {
-    return null;
-  }
-
-  return nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: SMTP_PORT,
-    secure: SMTP_SECURE,
-    auth: { user: SMTP_USER, pass: SMTP_PASSWORD },
-  });
 }
 
 export async function authRoutes(fastify: FastifyInstance) {
@@ -49,7 +35,7 @@ export async function authRoutes(fastify: FastifyInstance) {
 
     try {
       const { rows } = await pool.query(
-        "SELECT id, name, email, password_hash, role, setor FROM users WHERE LOWER(email) = LOWER($1) AND active = true",
+        "SELECT id, name, email, password_hash, role, setor FROM users WHERE LOWER(email) = LOWER($1) AND active = true AND first_access_required = false",
         [email.trim()],
       );
 
@@ -171,8 +157,8 @@ export async function authRoutes(fastify: FastifyInstance) {
         return reply.status(400).send({ message: "Informe um e-mail válido." });
       }
 
-      const mailer = passwordResetMailer();
-      if (!mailer) {
+      const mailer = createMailer();
+      if (!mailer || !config.FRONTEND_URL) {
         req.log.error(
           "Recuperação de senha indisponível: SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM e FRONTEND_URL são obrigatórios.",
         );
@@ -180,7 +166,7 @@ export async function authRoutes(fastify: FastifyInstance) {
       }
 
       const { rows } = await pool.query<{ id: string }>(
-        "SELECT id FROM users WHERE LOWER(email) = LOWER($1) AND active = true",
+        "SELECT id FROM users WHERE LOWER(email) = LOWER($1) AND active = true AND first_access_required = false",
         [parsed.data.email],
       );
 
@@ -198,8 +184,8 @@ export async function authRoutes(fastify: FastifyInstance) {
         );
 
         try {
-          await mailer.sendMail({
-            from: config.SMTP_FROM,
+          await mailer.transporter.sendMail({
+            from: mailer.from,
             to: parsed.data.email,
             subject: "Redefinição de senha — Portal Astrotur",
             text: `Recebemos uma solicitação para redefinir sua senha. Acesse este link nos próximos 30 minutos: ${resetUrl.toString()}\n\nSe você não solicitou a redefinição, ignore este e-mail.`,

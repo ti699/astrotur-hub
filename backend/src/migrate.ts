@@ -16,8 +16,21 @@ async function main() {
     );
     ALTER TABLE users ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS setor text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS cargo text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS telefone text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS first_access_required boolean NOT NULL DEFAULT false;
     UPDATE users SET setor = 'Não informado' WHERE setor IS NULL OR btrim(setor) = '';
     ALTER TABLE users ALTER COLUMN setor SET NOT NULL;
+    CREATE TABLE IF NOT EXISTS first_access_codes (
+      user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      code_hash char(64) NOT NULL,
+      expires_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      attempts integer NOT NULL DEFAULT 0,
+      used_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS first_access_codes_expires_at_idx
+      ON first_access_codes (expires_at);
     CREATE TABLE IF NOT EXISTS sso_tickets (
       ticket_hash char(64) PRIMARY KEY,
       target_system text NOT NULL CHECK (target_system IN ('patrimonio', 'helpdesk')),

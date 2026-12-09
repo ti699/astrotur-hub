@@ -9,6 +9,8 @@ API Fastify + TypeScript + PostgreSQL.
 | GET | `/api/health` | público | Healthcheck |
 | POST | `/api/auth/login` | público | `{email, password}` → `{token, user}` |
 | POST | `/api/auth/cadastro` | público | `{name, email, password(min 8), setor}` → cria usuário comum |
+| POST | `/api/primeiro-acesso/codigo` | público, limitado por IP | Envia código de verificação para conta importada com primeiro acesso pendente |
+| POST | `/api/primeiro-acesso` | público, limitado por IP | `{email, code, password}` → define a senha inicial e retorna `{token, user}` |
 | GET | `/api/auth/me` | autenticado | Usuário atual |
 | POST | `/api/sso/ticket` | JWT do Hub | `target_system` igual a `patrimonio` ou `helpdesk` → ticket de uso único válido por 60s |
 | POST | `/api/sso/validate` | segredo server-to-server | `{ticket, client_secret}` → perfil do usuário e consumo atômico do ticket |
@@ -24,6 +26,25 @@ Autenticação: header `Authorization: Bearer <token>`.
 O token de login permanece válido por 30 dias por padrão, inclusive depois de fechar
 o navegador. Configure `JWT_EXPIRES_IN` no ambiente do backend para alterar esse prazo;
 sair da conta remove o token salvo no navegador.
+
+### Importação de usuários do Helpdesk
+
+Coloque `usuarios-helpdesk.json` na pasta `backend/` e execute `npm run migrate`
+antes da primeira importação para criar os campos de primeiro acesso e os metadados
+de cargo/telefone. Depois, execute `npm run import:helpdesk` dentro de `backend/`
+(ou passe o caminho do arquivo como argumento). O formato aceito é um array de objetos
+com `email`, `nome`, `telefone`, `funcao` e `setor`; também é aceita a lista dentro de
+uma propriedade `users`. O importador grava os usuários como ativos, define a flag
+`first_access_required`, ignora e-mails já cadastrados e pode ser executado novamente.
+As funções que contêm “gestor”, “diretor”, “ceo”, “gerente” ou “coordenador”
+(sem distinção de maiúsculas/minúsculas) recebem o perfil `gestor`; as demais recebem
+`usuario`. E-mails precisam estar entre os domínios corporativos já permitidos pelo Hub.
+
+O primeiro acesso depende de SMTP configurado no backend (`SMTP_HOST`, `SMTP_PORT`,
+`SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`). O código expira em 10 minutos,
+é de uso único, permite até cinco tentativas e há limites de envio por IP e por conta.
+Após a confirmação, a API grava o hash da senha, desativa a flag de primeiro acesso e
+retorna o JWT.
 
 ### Integração SSO dos sistemas de destino
 

@@ -11,6 +11,7 @@ import { userRoutes } from "./routes/users.js";
 import { meRoutes } from "./routes/me.js";
 import { metricsRoutes } from "./routes/metrics.js";
 import { ssoRoutes } from "./routes/sso.js";
+import { firstAccessRoutes } from "./routes/first-access.js";
 import type { Role } from "./db.js";
 
 // 1. Amplia a interface do JWT para trafegar sub, role, name e email
@@ -92,6 +93,7 @@ app.get("/api/health", async () => {
 
 // 3. Registro dos Plugins com seus respectivos prefixos
 await app.register(authRoutes, { prefix: "/api/auth" });
+await app.register(firstAccessRoutes, { prefix: "/api" });
 await app.register(ssoRoutes, { prefix: "/api/sso" });
 await app.register(meRoutes, { prefix: "/api/me" });
 await app.register(userRoutes, { prefix: "/api/admin/users" });
