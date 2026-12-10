@@ -11,6 +11,7 @@ export interface UserRow {
   role: Role;
   setor: string;
   active: boolean;
+  first_access_completed: boolean;
   created_at: Date;
 }
 

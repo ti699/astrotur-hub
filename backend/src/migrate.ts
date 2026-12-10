@@ -19,18 +19,10 @@ async function main() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS cargo text;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS telefone text;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS first_access_required boolean NOT NULL DEFAULT false;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS first_access_completed boolean NOT NULL DEFAULT false;
+    UPDATE users SET first_access_completed = true WHERE first_access_required = false;
     UPDATE users SET setor = 'Não informado' WHERE setor IS NULL OR btrim(setor) = '';
     ALTER TABLE users ALTER COLUMN setor SET NOT NULL;
-    CREATE TABLE IF NOT EXISTS first_access_codes (
-      user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      code_hash char(64) NOT NULL,
-      expires_at timestamptz NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      attempts integer NOT NULL DEFAULT 0,
-      used_at timestamptz
-    );
-    CREATE INDEX IF NOT EXISTS first_access_codes_expires_at_idx
-      ON first_access_codes (expires_at);
     CREATE TABLE IF NOT EXISTS sso_tickets (
       ticket_hash char(64) PRIMARY KEY,
       target_system text NOT NULL CHECK (target_system IN ('patrimonio', 'helpdesk')),
@@ -59,12 +51,12 @@ async function main() {
     const password = config.ADMIN_PASSWORD ?? randomBytes(12).toString("base64url");
     const hash = await bcrypt.hash(password, 12);
     await pool.query(
-      `INSERT INTO users (name, email, password_hash, role, setor)
-       VALUES ('Administrador', $1, $2, 'gestor', 'Não informado')`,
+      `INSERT INTO users (name, email, password_hash, role, setor, first_access_completed)
+       VALUES ('Administrador', $1, $2, 'gestor', 'Não informado', true)`,
       [config.ADMIN_EMAIL.toLowerCase(), hash],
     );
     console.log(`Usuário admin criado: ${config.ADMIN_EMAIL}`);
-    if (generated) console.log(`Senha temporária (troque após o primeiro acesso): ${password}`);
+    if (generated) console.log(`Senha temporária (troque após o primeiro login): ${password}`);
   }
 
   console.log("Migração concluída.");

@@ -72,9 +72,10 @@ async function main() {
     try {
       const { rows } = await pool.query<{ id: string }>(
         `INSERT INTO users (
-           name, email, password_hash, role, setor, cargo, telefone, active, first_access_required
+           name, email, password_hash, role, setor, cargo, telefone, active, first_access_required,
+           first_access_completed
          )
-         SELECT $1, $2, $3, $4, $5, $6, $7, true, true
+         SELECT $1, $2, $3, $4, $5, $6, $7, true, true, false
          WHERE NOT EXISTS (SELECT 1 FROM users WHERE LOWER(email) = $2)
          ON CONFLICT (email) DO NOTHING
          RETURNING id`,

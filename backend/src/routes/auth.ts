@@ -49,6 +49,8 @@ export async function authRoutes(fastify: FastifyInstance) {
         return reply.status(401).send({ message: "Credenciais inválidas." });
       }
 
+      await pool.query("UPDATE users SET first_access_completed = true WHERE id = $1", [user.id]);
+
       // Emite o JWT contendo sub, name, email e role
       const token = fastify.jwt.sign({
         sub: user.id,
@@ -118,7 +120,7 @@ export async function authRoutes(fastify: FastifyInstance) {
       const defaultRole = "usuario";
 
       const { rows } = await pool.query(
-        "INSERT INTO users (name, email, password_hash, role, setor) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, role, setor",
+        "INSERT INTO users (name, email, password_hash, role, setor, first_access_completed) VALUES ($1, $2, $3, $4, $5, true) RETURNING id, name, email, role, setor",
         [name, normalizedEmail, passwordHash, defaultRole, setor.trim()],
       );
 

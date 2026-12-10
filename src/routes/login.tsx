@@ -27,8 +27,7 @@ function LoginPage() {
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotError, setForgotError] = useState("");
   const [firstAccessEmail, setFirstAccessEmail] = useState("");
-  const [firstAccessCode, setFirstAccessCode] = useState("");
-  const [firstAccessCodeSent, setFirstAccessCodeSent] = useState(false);
+  const [firstAccessReady, setFirstAccessReady] = useState(false);
   const [firstAccessPassword, setFirstAccessPassword] = useState("");
   const [firstAccessConfirmation, setFirstAccessConfirmation] = useState("");
   const [firstAccessError, setFirstAccessError] = useState("");
@@ -65,7 +64,7 @@ function LoginPage() {
     }
   }
 
-  async function handleFirstAccessCode() {
+  async function handleFirstAccessContinue() {
     setFirstAccessError("");
     setLoading(true);
     try {
@@ -73,10 +72,10 @@ function LoginPage() {
         method: "POST",
         body: JSON.stringify({ email: firstAccessEmail }),
       });
-      setFirstAccessCodeSent(true);
+      setFirstAccessReady(true);
     } catch (error) {
       setFirstAccessError(
-        error instanceof Error ? error.message : "Não foi possível solicitar o código.",
+        error instanceof Error ? error.message : "Não foi possível validar o e-mail.",
       );
     } finally {
       setLoading(false);
@@ -92,7 +91,7 @@ function LoginPage() {
     }
 
     setLoading(true);
-    const result = await firstAccess(firstAccessEmail, firstAccessCode, firstAccessPassword);
+    const result = await firstAccess(firstAccessEmail, firstAccessPassword);
     setLoading(false);
     if (result.ok) {
       navigate({ to: "/" });
@@ -172,6 +171,9 @@ function LoginPage() {
                   onClick={() => {
                     setFirstAccessEmail(loginForm.email);
                     setFirstAccessError("");
+                    setFirstAccessReady(false);
+                    setFirstAccessPassword("");
+                    setFirstAccessConfirmation("");
                     setMode("firstAccess");
                   }}
                   className="text-xs text-primary hover:underline"
@@ -268,8 +270,7 @@ function LoginPage() {
           ) : (
             <form onSubmit={handleFirstAccess} className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                Enviaremos um código ao e-mail cadastrado para confirmar sua identidade antes de
-                definir a senha.
+                Informe o e-mail cadastrado para verificar se o primeiro acesso está disponível.
               </p>
               <div className="space-y-1.5">
                 <Label htmlFor="first-access-email">E-mail</Label>
@@ -279,38 +280,27 @@ function LoginPage() {
                   required
                   autoComplete="email"
                   value={firstAccessEmail}
-                  onChange={(e) => setFirstAccessEmail(e.target.value)}
+                  onChange={(e) => {
+                    setFirstAccessEmail(e.target.value);
+                    setFirstAccessError("");
+                    setFirstAccessReady(false);
+                    setFirstAccessPassword("");
+                    setFirstAccessConfirmation("");
+                  }}
                 />
               </div>
               <Button
                 type="button"
                 variant="outline"
                 className="w-full"
-                disabled={loading || !firstAccessEmail}
-                onClick={handleFirstAccessCode}
+                disabled={loading || !firstAccessEmail || firstAccessReady}
+                onClick={handleFirstAccessContinue}
               >
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Enviar código por e-mail
+                Continuar
               </Button>
-              {firstAccessCodeSent && (
+              {firstAccessReady && (
                 <>
-                  <p className="text-xs text-muted-foreground" role="status">
-                    Se a conta estiver apta, será enviado um código válido por 10 minutos.
-                  </p>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="first-access-code">Código de verificação</Label>
-                    <Input
-                      id="first-access-code"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      required
-                      value={firstAccessCode}
-                      onChange={(e) => setFirstAccessCode(e.target.value)}
-                    />
-                  </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="first-access-password">Nova senha</Label>
                     <Input

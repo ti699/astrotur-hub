@@ -17,7 +17,6 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   firstAccess: (
     email: string,
-    code: string,
     password: string,
   ) => Promise<{ ok: boolean; error?: string }>;
   register: (
@@ -120,8 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = (email: string, password: string) =>
     authenticate("/auth/login", { email, password });
 
-  const firstAccess = (email: string, code: string, password: string) =>
-    authenticate("/api/primeiro-acesso/confirmar", { email, code, password });
+  const firstAccess = (email: string, password: string) =>
+    authenticate("/api/primeiro-acesso/confirmar", { email, password });
 
   const register = (name: string, email: string, password: string, setor: string) =>
     authenticate("/auth/cadastro", { name, email, password, setor });

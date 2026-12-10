@@ -76,8 +76,8 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
     const hash = await bcrypt.hash(password, 12);
     try {
       const { rows } = await pool.query(
-        `INSERT INTO users (name, email, password_hash, role, setor)
-         VALUES ($1, $2, $3, $4, $5) RETURNING ${columns}`,
+        `INSERT INTO users (name, email, password_hash, role, setor, first_access_completed)
+         VALUES ($1, $2, $3, $4, $5, true) RETURNING ${columns}`,
         [name, email, hash, role, setor],
       );
       syncUserFromHub(rows[0], req.log);
