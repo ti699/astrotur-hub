@@ -69,7 +69,7 @@ function LoginPage() {
     setFirstAccessError("");
     setLoading(true);
     try {
-      await api("/primeiro-acesso/codigo", {
+      await api("/api/primeiro-acesso/codigo", {
         method: "POST",
         body: JSON.stringify({ email: firstAccessEmail }),
       });

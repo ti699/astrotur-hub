@@ -92,7 +92,7 @@ export const firstAccessRoutes: FastifyPluginAsync = async (app) => {
   );
 
   app.post(
-    "/primeiro-acesso",
+    "/primeiro-acesso/confirmar",
     { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } },
     async (req, reply) => {
       const parsed = firstAccessSchema.safeParse(req.body);

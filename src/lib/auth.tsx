@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authenticate("/auth/login", { email, password });
 
   const firstAccess = (email: string, code: string, password: string) =>
-    authenticate("/primeiro-acesso", { email, code, password });
+    authenticate("/api/primeiro-acesso/confirmar", { email, code, password });
 
   const register = (name: string, email: string, password: string, setor: string) =>
     authenticate("/auth/cadastro", { name, email, password, setor });
