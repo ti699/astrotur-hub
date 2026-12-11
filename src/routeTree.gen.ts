@@ -11,9 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CadastroRouteImport } from './routes/cadastro'
+import { Route as ChamadosRouteImport } from './routes/chamados'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
+import { Route as ChamadosFechadosRouteImport } from './routes/chamados.fechados'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -23,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const CadastroRoute = CadastroRouteImport.update({
   id: '/cadastro',
   path: '/cadastro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChamadosRoute = ChamadosRouteImport.update({
+  id: '/chamados',
+  path: '/chamados',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
@@ -40,47 +47,74 @@ const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
   path: '/redefinir-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChamadosFechadosRoute = ChamadosFechadosRouteImport.update({
+  id: '/fechados',
+  path: '/fechados',
+  getParentRoute: () => ChamadosRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/cadastro': typeof CadastroRoute
+  '/chamados': typeof ChamadosRouteWithChildren
   '/configuracoes': typeof ConfiguracoesRoute
   '/login': typeof LoginRoute
   '/redefinir-senha': typeof RedefinirSenhaRoute
+  '/chamados/fechados': typeof ChamadosFechadosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cadastro': typeof CadastroRoute
+  '/chamados': typeof ChamadosRouteWithChildren
   '/configuracoes': typeof ConfiguracoesRoute
   '/login': typeof LoginRoute
   '/redefinir-senha': typeof RedefinirSenhaRoute
+  '/chamados/fechados': typeof ChamadosFechadosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/cadastro': typeof CadastroRoute
+  '/chamados': typeof ChamadosRouteWithChildren
   '/configuracoes': typeof ConfiguracoesRoute
   '/login': typeof LoginRoute
   '/redefinir-senha': typeof RedefinirSenhaRoute
+  '/chamados/fechados': typeof ChamadosFechadosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/cadastro' | '/configuracoes' | '/login' | '/redefinir-senha'
+    | '/'
+    | '/cadastro'
+    | '/chamados'
+    | '/configuracoes'
+    | '/login'
+    | '/redefinir-senha'
+    | '/chamados/fechados'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/cadastro' | '/configuracoes' | '/login' | '/redefinir-senha'
+  to:
+    | '/'
+    | '/cadastro'
+    | '/chamados'
+    | '/configuracoes'
+    | '/login'
+    | '/redefinir-senha'
+    | '/chamados/fechados'
   id:
     | '__root__'
     | '/'
     | '/cadastro'
+    | '/chamados'
     | '/configuracoes'
     | '/login'
     | '/redefinir-senha'
+    | '/chamados/fechados'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CadastroRoute: typeof CadastroRoute
+  ChamadosRoute: typeof ChamadosRouteWithChildren
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   LoginRoute: typeof LoginRoute
   RedefinirSenhaRoute: typeof RedefinirSenhaRoute
@@ -100,6 +134,13 @@ declare module '@tanstack/react-router' {
       path: '/cadastro'
       fullPath: '/cadastro'
       preLoaderRoute: typeof CadastroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chamados': {
+      id: '/chamados'
+      path: '/chamados'
+      fullPath: '/chamados'
+      preLoaderRoute: typeof ChamadosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/configuracoes': {
@@ -123,12 +164,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RedefinirSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chamados/fechados': {
+      id: '/chamados/fechados'
+      path: '/fechados'
+      fullPath: '/chamados/fechados'
+      preLoaderRoute: typeof ChamadosFechadosRouteImport
+      parentRoute: typeof ChamadosRoute
+    }
   }
 }
+
+interface ChamadosRouteChildren {
+  ChamadosFechadosRoute: typeof ChamadosFechadosRoute
+}
+
+const ChamadosRouteChildren: ChamadosRouteChildren = {
+  ChamadosFechadosRoute: ChamadosFechadosRoute,
+}
+
+const ChamadosRouteWithChildren = ChamadosRoute._addFileChildren(
+  ChamadosRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CadastroRoute: CadastroRoute,
+  ChamadosRoute: ChamadosRouteWithChildren,
   ConfiguracoesRoute: ConfiguracoesRoute,
   LoginRoute: LoginRoute,
   RedefinirSenhaRoute: RedefinirSenhaRoute,

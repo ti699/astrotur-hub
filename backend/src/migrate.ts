@@ -42,6 +42,47 @@ async function main() {
       ON password_reset_tokens (user_id);
     CREATE INDEX IF NOT EXISTS password_reset_tokens_expires_at_idx
       ON password_reset_tokens (expires_at);
+    CREATE TABLE IF NOT EXISTS kanban_tickets (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      helpdesk_ticket_id text UNIQUE,
+      trello_card_id text UNIQUE,
+      trello_board_id text,
+      title text NOT NULL,
+      description text NOT NULL DEFAULT '',
+      sector text NOT NULL,
+      status text NOT NULL DEFAULT 'ABERTO'
+        CHECK (status IN ('ABERTO', 'EM_ANDAMENTO', 'AGUARDANDO', 'CONCLUIDO', 'FECHADO')),
+      is_archived boolean NOT NULL DEFAULT false,
+      created_by text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      closed_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS kanban_tickets_active_idx
+      ON kanban_tickets (status, sector, updated_at DESC);
+    CREATE TABLE IF NOT EXISTS kanban_ticket_history (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      ticket_id uuid NOT NULL REFERENCES kanban_tickets(id) ON DELETE CASCADE,
+      action text NOT NULL,
+      from_status text,
+      to_status text,
+      source text NOT NULL CHECK (source IN ('HUB', 'HELPDESK', 'TRELLO')),
+      actor_name text NOT NULL,
+      details text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS kanban_ticket_history_ticket_idx
+      ON kanban_ticket_history (ticket_id, created_at);
+    CREATE TABLE IF NOT EXISTS kanban_sector_mappings (
+      sector text PRIMARY KEY,
+      trello_board_id text NOT NULL DEFAULT '',
+      list_ids jsonb NOT NULL DEFAULT '{}'::jsonb,
+      updated_by text NOT NULL DEFAULT '',
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    INSERT INTO kanban_sector_mappings (sector)
+    VALUES ('TI'), ('Marketing'), ('RH'), ('Financeiro'), ('Operações')
+    ON CONFLICT (sector) DO NOTHING;
   `);
 
   const { rows } = await pool.query<{ total: number }>("SELECT count(*)::int AS total FROM users");

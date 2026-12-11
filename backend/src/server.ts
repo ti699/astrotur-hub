@@ -12,6 +12,7 @@ import { meRoutes } from "./routes/me.js";
 import { metricsRoutes } from "./routes/metrics.js";
 import { ssoRoutes } from "./routes/sso.js";
 import { firstAccessRoutes } from "./routes/first-access.js";
+import { kanbanRoutes } from "./routes/kanban.js";
 import type { Role } from "./db.js";
 
 // 1. Amplia a interface do JWT para trafegar sub, role, name e email
@@ -98,6 +99,7 @@ await app.register(ssoRoutes, { prefix: "/api/sso" });
 await app.register(meRoutes, { prefix: "/api/me" });
 await app.register(userRoutes, { prefix: "/api/admin/users" });
 await app.register(metricsRoutes, { prefix: "/api/metrics" });
+await app.register(kanbanRoutes, { prefix: "/api/kanban" });
 
 app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, req, reply) => {
   if (err.name === "ZodError") {

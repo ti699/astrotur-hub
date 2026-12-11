@@ -1,5 +1,14 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { Home, ShieldCheck, LifeBuoy, ArrowUpRight, X, LogOut, Settings } from "lucide-react";
+import {
+  Home,
+  ShieldCheck,
+  LifeBuoy,
+  ArrowUpRight,
+  X,
+  LogOut,
+  Settings,
+  KanbanSquare,
+} from "lucide-react";
 import { SYSTEMS, openSystem } from "@/config/systems";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
@@ -7,6 +16,7 @@ import { toast } from "sonner";
 
 const navItems = [
   { label: "Início", to: "/", icon: Home },
+  { label: "Chamados", to: "/chamados", icon: KanbanSquare },
   { label: "Configurações", to: "/configuracoes", icon: Settings },
 ];
 
@@ -52,7 +62,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="flex-1 space-y-8 overflow-y-auto px-4 py-6">
         <div className="space-y-1">
           {navItems.map((item) => {
-            const active = pathname === item.to;
+            const active = pathname === item.to || pathname.startsWith(`${item.to}/`);
             return (
               <Link
                 key={item.to}

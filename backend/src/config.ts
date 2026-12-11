@@ -26,6 +26,14 @@ const schema = z
     ADMIN_PASSWORD: z.string().min(8).optional(),
     PATRIMONIO_API_URL: z.string().optional(),
     HELPDESK_API_URL: z.string().optional(),
+    HELPDESK_SYNC_SECRET: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.string().min(32, "HELPDESK_SYNC_SECRET deve ter ao menos 32 caracteres").optional(),
+    ),
+    TRELLO_API_KEY: optionalEnv,
+    TRELLO_TOKEN: optionalEnv,
+    TRELLO_API_SECRET: optionalEnv,
+    TRELLO_WEBHOOK_URL: optionalEnv,
     SMTP_HOST: optionalEnv,
     SMTP_PORT: z.coerce.number().int().positive().default(587),
     SMTP_SECURE: z

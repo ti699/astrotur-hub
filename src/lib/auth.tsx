@@ -6,7 +6,7 @@ export interface AuthUser {
   name: string;
   email: string;
   setor: string;
-  role: "gestor" | "usuario";
+  role: "gestor" | "usuario" | "master";
   roleLabel: string;
   initials: string;
 }
@@ -43,12 +43,13 @@ interface ApiUser {
   id: string;
   name: string;
   email: string;
-  role: "gestor" | "usuario";
+  role: "gestor" | "usuario" | "master";
   setor: string;
 }
 
 // Mapeia roles do backend para rótulos legíveis no frontend
-const formatRoleLabel = (role: "gestor" | "usuario"): string => {
+const formatRoleLabel = (role: "gestor" | "usuario" | "master"): string => {
+  if (role === "master") return "Administrador";
   return role === "gestor" ? "Gestor" : "Usuário";
 };
 

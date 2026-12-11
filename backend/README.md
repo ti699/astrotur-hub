@@ -9,12 +9,20 @@ API Fastify + TypeScript + PostgreSQL.
 | GET | `/api/health` | público | Healthcheck |
 | POST | `/api/auth/login` | público | `{email, password}` → `{token, user}` |
 | POST | `/api/auth/cadastro` | público | `{name, email, password(min 8), setor}` → cria usuário comum |
-| POST | `/api/primeiro-acesso/codigo` | público, limitado por IP | Envia código de verificação para conta importada com primeiro acesso pendente |
-| POST | `/api/primeiro-acesso` | público, limitado por IP | `{email, code, password}` → define a senha inicial e retorna `{token, user}` |
+| POST | `/api/primeiro-acesso/codigo` | público, limitado por IP | `{email}` → valida se o primeiro acesso está disponível |
+| POST | `/api/primeiro-acesso/confirmar` | público, limitado por IP | `{email, password}` → define a senha inicial uma única vez |
 | GET | `/api/auth/me` | autenticado | Usuário atual |
 | POST | `/api/sso/ticket` | JWT do Hub | `target_system` igual a `patrimonio` ou `helpdesk` → ticket de uso único válido por 60s |
 | POST | `/api/sso/validate` | segredo server-to-server | `{ticket, client_secret}` → perfil do usuário e consumo atômico do ticket |
 | GET | `/api/metrics` | autenticado | Métricas Patrimônio Astrotur/HelpDesk (gestor = visão geral, usuário = próprios dados) |
+| GET | `/api/kanban/tickets` | autenticado | Quadro ativo, com filtros opcionais `sector` e `q` |
+| POST | `/api/kanban/tickets` | gestor | Cria chamado no Hub e inicia sincronização |
+| PATCH | `/api/kanban/tickets/:id` | gestor | Edita, move ou encerra chamado |
+| GET | `/api/kanban/tickets/:id/history` | autenticado | Histórico completo; histórico de fechados é restrito a gestores |
+| GET | `/api/kanban/closed` | gestor | Chamados fechados, com busca, setor e datas `from` / `to` |
+| GET/PUT | `/api/kanban/mappings` | gestor | Configuração de boards e listas Trello por setor; GET inclui estado das conexões |
+| HEAD/GET/POST | `/api/kanban/webhooks/trello` | webhook Trello | Validação do webhook e eventos assinados por HMAC |
+| POST | `/api/kanban/webhooks/helpdesk` | webhook Helpdesk | Atualizações autenticadas com segredo compartilhado |
 | GET/POST | `/api/admin/users` | gestor | Listar / criar usuários (`setor` obrigatório no cadastro) |
 | PUT | `/api/admin/users/:id` | gestor | Alterar nome, e-mail, setor e status (`setor` obrigatório) |
 | PATCH/DELETE | `/api/admin/users/:id/role` / `/api/admin/users/:id` | gestor | Alterar papel / excluir usuário |
@@ -34,17 +42,18 @@ antes da primeira importação para criar os campos de primeiro acesso e os meta
 de cargo/telefone. Depois, execute `npm run import:helpdesk` dentro de `backend/`
 (ou passe o caminho do arquivo como argumento). O formato aceito é um array de objetos
 com `email`, `nome`, `telefone`, `funcao` e `setor`; também é aceita a lista dentro de
-uma propriedade `users`. O importador grava os usuários como ativos, define a flag
-`first_access_required`, ignora e-mails já cadastrados e pode ser executado novamente.
+uma propriedade `users`. O importador grava os usuários como ativos, define
+`first_access_required` e `first_access_completed = false`, ignora e-mails já cadastrados
+e pode ser executado novamente.
 As funções que contêm “gestor”, “diretor”, “ceo”, “gerente” ou “coordenador”
 (sem distinção de maiúsculas/minúsculas) recebem o perfil `gestor`; as demais recebem
 `usuario`. E-mails precisam estar entre os domínios corporativos já permitidos pelo Hub.
 
-O primeiro acesso depende de SMTP configurado no backend (`SMTP_HOST`, `SMTP_PORT`,
-`SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`). O código expira em 10 minutos,
-é de uso único, permite até cinco tentativas e há limites de envio por IP e por conta.
-Após a confirmação, a API grava o hash da senha, desativa a flag de primeiro acesso e
-retorna o JWT.
+O primeiro acesso não usa SMTP: a validação do e-mail retorna 404 para contas
+inexistentes e 403 para contas que já concluíram o processo. A confirmação atualiza
+a senha e o estado de uso único em uma operação condicional no banco. O envio de
+link para recuperação de senha continua usando SMTP (`SMTP_HOST`, `SMTP_PORT`,
+`SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`).
 
 ### Integração SSO dos sistemas de destino
 
@@ -97,6 +106,45 @@ com os serviços cuja exclusão não foi confirmada. A autoexclusão é bloquead
 Métricas: se `PATRIMONIO_API_URL` / `HELPDESK_API_URL` estiverem definidas, a API chama
 `GET <url>?scope=all|mine&user=<email>` esperando `{ "metrics": [{ "label", "value" }] }`.
 Sem elas (ou se falharem), retorna "—".
+
+### Kanban Setorial e sincronização
+
+As migrações criam as tabelas `kanban_tickets`, `kanban_ticket_history` e
+`kanban_sector_mappings`. O quadro ativo é acessível a qualquer usuário autenticado;
+chamados fechados, histórico de fechados e mapeamentos exigem papel `gestor`
+(o backend também reconhece `master` como administrador).
+
+Configure no backend:
+
+- `HELPDESK_API_URL`: origem HTTPS da API Helpdesk.
+- `HELPDESK_SYNC_SECRET`: segredo compartilhado com pelo menos 32 caracteres.
+- `TRELLO_API_KEY` e `TRELLO_TOKEN`: credenciais REST do Trello.
+- `TRELLO_API_SECRET`: segredo da aplicação Trello usado para validar a assinatura HMAC.
+- `TRELLO_WEBHOOK_URL`: URL pública exata do callback `/api/kanban/webhooks/trello`,
+  usada no cálculo da assinatura.
+
+O Hub envia chamados ao Helpdesk por `POST
+<HELPDESK_API_URL>/api/kanban/webhooks/hub`, usando o header
+`x-helpdesk-sync-secret`. O payload contém `hub_ticket_id`, `ticket_id`,
+`trello_card_id`, `title`, `description`, `sector`, `status`, `closed`,
+`actor_name` e `source`. A resposta pode retornar `ticket_id` para vincular o
+identificador do Helpdesk.
+
+O webhook Helpdesk deve enviar `POST /api/kanban/webhooks/helpdesk` com o header
+`x-helpdesk-sync-secret` e um JSON contendo `ticket_id` (ou `id`), `title` (ou
+`subject`), `description`, `sector` (ou `setor`), `status`, `closed`, `action` e
+`actor_name`. Status aceitos incluem `Aberto`, `Em Andamento`, `Aguardando`,
+`Concluído` e `Fechado` (também aceita os equivalentes em inglês). Ao devolver
+eventos originados do Hub, preserve o campo `source` (`HUB` ou `TRELLO`) para
+impedir ciclos de sincronização.
+
+Cadastre no Trello um webhook para cada board mapeado usando o callback configurado
+em `TRELLO_WEBHOOK_URL`. O Trello valida o callback com `HEAD`; eventos POST devem
+conter a assinatura `x-trello-webhook` HMAC-SHA1 que o Trello envia. No painel
+**Integrações** do Kanban, gestores vinculam o board ID e os IDs das listas por
+setor (chaves `ABERTO`, `EM_ANDAMENTO`, `AGUARDANDO`, `CONCLUIDO`, `FECHADO`).
+As alterações são auditadas com origem, autor, status anterior/novo,
+detalhes e horário.
 
 ## Desenvolvimento local
 
